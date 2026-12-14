@@ -92,6 +92,20 @@ RSpec.describe ConversationReplyMailer do
         expect(body).not_to include('This email was sent by')
       end
 
+      it 'shows contact and agent photos with a same-size placeholder for senders without a photo' do
+        contact_with_photo = create(:contact, :with_avatar, account: account)
+        agent_with_photo = create(:user, :with_avatar, account: account)
+        create(:message, conversation: conversation, account: account, sender: contact_with_photo)
+        create(:message, conversation: conversation, account: account, sender: agent_with_photo, message_type: :outgoing)
+        create(:message, conversation: conversation, account: account, sender: agent, message_type: :outgoing)
+
+        avatars = Nokogiri::HTML(mail.body.decoded).css('.sender-avatar')
+        placeholder_url = "#{Rails.application.routes.url_helpers.root_url}integrations/slack/contact_avatar.png"
+        expected_urls = [contact_with_photo.avatar_url, agent_with_photo.avatar_url, placeholder_url, placeholder_url]
+        expect(avatars.map { |avatar| avatar['src'] }).to eq(expected_urls)
+        expect(avatars.map { |avatar| [avatar['width'], avatar['height']] }.uniq).to eq([%w[24 24]])
+      end
+
       it 'renders the four latest eligible messages in chronological order followed by reply instructions' do
         queued_message = message
         timestamp = queued_message.created_at
@@ -201,6 +215,12 @@ RSpec.describe ConversationReplyMailer do
       it 'onlies have the messages sent by the agent' do
         expect(mail.body.decoded).not_to include(message_1.content)
         expect(mail.body.decoded).to include(message_2.content)
+      end
+
+      it 'shows a placeholder for a follow-up sender without a photo' do
+        avatar = Nokogiri::HTML(mail.body.decoded).at_css('.sender-avatar')
+
+        expect(avatar['src']).to end_with('/integrations/slack/contact_avatar.png')
       end
 
       it 'will not send email if conversation is already viewed by contact' do
@@ -346,6 +366,25 @@ RSpec.describe ConversationReplyMailer do
         expect(body).to include('src="https://coliving.com/images/logo-big-black.png"')
         expect(body).to include(message.content, 'To continue the conversation, just reply to this email.')
         expect(body).not_to include('This email was sent by')
+      end
+
+      it 'shows the actual sender photo in a friendly direct reply' do
+        sender = create(:user, :with_avatar, account: account)
+        message.update!(sender: sender)
+
+        avatar = Nokogiri::HTML(mail.body.decoded).at_css('.sender-avatar')
+        expect(avatar['src']).to eq(sender.avatar_url)
+      end
+
+      it 'uses the business name and generic avatar in a professional direct reply' do
+        conversation.inbox.update!(sender_name_type: :professional, business_name: 'Coliving.com')
+        sender = create(:user, :with_avatar, account: account, display_name: 'Host Support Agent', email: 'host-agent@example.test')
+        message.update!(sender: sender)
+
+        body = Nokogiri::HTML(mail.body.decoded)
+        expect(body.at_css('.sender-avatar')['src']).to end_with('/integrations/slack/contact_avatar.png')
+        expect(body.css('b').map(&:text)).to include('Coliving.com')
+        expect(body.text).not_to include(sender.available_name)
       end
 
       it 'does not apply branded email layout when feature is disabled' do

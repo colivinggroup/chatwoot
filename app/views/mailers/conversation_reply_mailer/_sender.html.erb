@@ -1,0 +1,23 @@
+<% use_business_name = local_assigns[:use_business_name] %>
+<% sender = message.sender unless use_business_name %>
+<% sender_name = if use_business_name
+                   @inbox.sanitized_business_name
+                 elsif message.incoming?
+                   I18n.t('conversations.reply.contact_label')
+                 else
+                   sender.try(:available_name).presence || sender.try(:name).presence || I18n.t('conversations.reply.bot_label')
+                 end %>
+<% avatar_url = sender.try(:avatar_url).presence || "#{root_url}integrations/slack/contact_avatar.png" %>
+<table role="presentation" cellpadding="0" cellspacing="0">
+  <tr>
+    <td width="24" valign="middle" style="padding-right: 8px;">
+      <%= image_tag avatar_url, class: 'sender-avatar', alt: '', width: 24, height: 24, style: 'display: block; border-radius: 6px; object-fit: cover;' %>
+    </td>
+    <td valign="middle">
+      <b><%= sender_name %></b>
+      <% if local_assigns[:timestamp_formatter] %>
+        <time datetime="<%= message.created_at.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #707785; font-size: 10px; padding: 0 6px; white-space: nowrap;"><%= timestamp_formatter.format(message.created_at) %></time>
+      <% end %>
+    </td>
+  </tr>
+</table>
