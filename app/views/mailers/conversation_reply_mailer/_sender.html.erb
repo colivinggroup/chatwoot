@@ -7,11 +7,10 @@
                  else
                    sender.try(:available_name).presence || sender.try(:name).presence || I18n.t('conversations.reply.bot_label')
                  end %>
-<% avatar_url = sender.try(:avatar_url).presence || "#{root_url}integrations/slack/contact_avatar.png" %>
 <table role="presentation" cellpadding="0" cellspacing="0">
   <tr>
     <td width="24" valign="middle" style="padding-right: 8px;">
-      <%= image_tag avatar_url, class: 'sender-avatar', alt: '', width: 24, height: 24, style: 'display: block; border-radius: 6px; object-fit: cover;' %>
+      <%= image_tag @sender_avatar_urls.fetch(message), class: 'sender-avatar', alt: '', width: 24, height: 24, style: 'display: block; border-radius: 6px; object-fit: cover;' %>
     </td>
     <td valign="middle">
       <b><%= sender_name %></b>

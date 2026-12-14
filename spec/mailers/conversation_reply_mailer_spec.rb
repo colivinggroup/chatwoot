@@ -3,6 +3,18 @@
 require 'rails_helper'
 
 RSpec.describe ConversationReplyMailer do
+  def html_body(mail)
+    (mail.html_part || mail).body.decoded
+  end
+
+  def inline_image(mail, node)
+    mail.attachments.find { |part| part.inline? && part.url == node['src'] }
+  end
+
+  def fallback_avatar
+    Rails.public_path.join('integrations/slack/contact_avatar.png').binread
+  end
+
   describe 'reply' do
     let!(:account) { create(:account) }
     let!(:agent) { create(:user, email: 'agent1@example.com', account: account) }
@@ -65,8 +77,8 @@ RSpec.describe ConversationReplyMailer do
         private_message.private = true
         private_message.save!
 
-        expect(mail.body.decoded).not_to include(private_message.content)
-        expect(mail.body.decoded).to include(message.content)
+        expect(html_body(mail)).not_to include(private_message.content)
+        expect(html_body(mail)).to include(message.content)
       end
 
       it 'will not send email if conversation is already viewed by contact' do
@@ -83,7 +95,7 @@ RSpec.describe ConversationReplyMailer do
       it 'renders the Coliving logo, greeting and sender labels without the brand footer' do
         create(:message, message_type: 'outgoing', account: account, conversation: conversation, sender: agent)
 
-        body = mail.body.decoded
+        body = html_body(mail)
         expect(body).to include('src="https://coliving.com/images/logo-big-black.png"')
         expect(body).to include("Hi #{conversation.contact.name},")
         expect(body).to include('You have new messages on your conversation.')
@@ -99,10 +111,10 @@ RSpec.describe ConversationReplyMailer do
         create(:message, conversation: conversation, account: account, sender: agent_with_photo, message_type: :outgoing)
         create(:message, conversation: conversation, account: account, sender: agent, message_type: :outgoing)
 
-        avatars = Nokogiri::HTML(mail.body.decoded).css('.sender-avatar')
-        placeholder_url = "#{Rails.application.routes.url_helpers.root_url}integrations/slack/contact_avatar.png"
-        expected_urls = [contact_with_photo.avatar_url, agent_with_photo.avatar_url, placeholder_url, placeholder_url]
-        expect(avatars.map { |avatar| avatar['src'] }).to eq(expected_urls)
+        avatars = Nokogiri::HTML(html_body(mail)).css('.sender-avatar')
+        expected_images = [contact_with_photo.avatar.download, agent_with_photo.avatar.download, fallback_avatar, fallback_avatar]
+        expect(avatars.map { |avatar| inline_image(mail, avatar).body.decoded }).to eq(expected_images)
+        expect(mail.attachments.size).to eq(3)
         expect(avatars.map { |avatar| [avatar['width'], avatar['height']] }.uniq).to eq([%w[24 24]])
       end
 
@@ -117,7 +129,7 @@ RSpec.describe ConversationReplyMailer do
         create(:message, account: account, conversation: conversation, private: true, content: 'Internal note')
         create(:message, account: account, conversation: conversation, message_type: :template, content: 'Hidden template')
 
-        body = mail.body.decoded
+        body = html_body(mail)
         expect(body.scan(/Visible message \d+/)).to eq(['Visible message 3', 'Visible message 4', 'Visible message 5', 'Visible message 6'])
         expect(body).to match(/Visible message 6.*To continue the conversation, just reply to this email\./m)
         expect(body).not_to include(queued_message.content)
@@ -128,7 +140,7 @@ RSpec.describe ConversationReplyMailer do
       it 'renders the csat survey prompt as a link' do
         create(:message, message_type: 'template', content_type: 'input_csat', account: account, conversation: conversation, sender: agent)
 
-        body = mail.body.decoded
+        body = html_body(mail)
         expect(body).to include(%(Click <a target="_blank" href="#{conversation.csat_survey_link}">here</a> to rate the conversation.))
       end
 
@@ -148,21 +160,21 @@ RSpec.describe ConversationReplyMailer do
           create(:message, account: account, conversation: conversation, created_at: Time.utc(2026, 7, 13, 20, 23))
           create(:message, account: account, conversation: conversation, created_at: Time.utc(2026, 7, 14, 21, 34))
 
-          timestamps = Nokogiri::HTML(mail.body.decoded).css('time')
+          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
           expect(timestamps.map(&:text)).to eq(['13 Jul · 22:23', '14 Jul · 23:34', '00:23', '01:34'])
         end
 
         it 'uses 12-hour time and the recipient timezone for a US contact' do
           conversation.contact.update!(additional_attributes: { 'country_code' => 'us' }, custom_attributes: { 'timezone' => 'America/Los_Angeles' })
 
-          timestamps = Nokogiri::HTML(mail.body.decoded).css('time')
+          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
           expect(timestamps.map(&:text)).to eq(['3:23 PM', '4:34 PM'])
         end
 
         it 'uses 12-hour time and dates from the UK timezone without an explicit timezone' do
           conversation.contact.update!(additional_attributes: { 'country' => 'United Kingdom' })
 
-          timestamps = Nokogiri::HTML(mail.body.decoded).css('time')
+          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
           expect(timestamps.map(&:text)).to eq(['14 Jul · 11:23 PM', '12:34 AM'])
         end
       end
@@ -209,18 +221,18 @@ RSpec.describe ConversationReplyMailer do
         # make the message private
         private_message.private = true
         private_message.save!
-        expect(mail.body.decoded).not_to include(private_message.content)
+        expect(html_body(mail)).not_to include(private_message.content)
       end
 
       it 'onlies have the messages sent by the agent' do
-        expect(mail.body.decoded).not_to include(message_1.content)
-        expect(mail.body.decoded).to include(message_2.content)
+        expect(html_body(mail)).not_to include(message_1.content)
+        expect(html_body(mail)).to include(message_2.content)
       end
 
       it 'shows a placeholder for a follow-up sender without a photo' do
-        avatar = Nokogiri::HTML(mail.body.decoded).at_css('.sender-avatar')
+        avatar = Nokogiri::HTML(html_body(mail)).at_css('.sender-avatar')
 
-        expect(avatar['src']).to end_with('/integrations/slack/contact_avatar.png')
+        expect(inline_image(mail, avatar).body.decoded).to eq(fallback_avatar)
       end
 
       it 'will not send email if conversation is already viewed by contact' do
@@ -245,17 +257,17 @@ RSpec.describe ConversationReplyMailer do
         account.enable_features!(:branded_email_templates)
         create(:email_template, :layout, account: account, body: '<html><body>Account Brand {{ content_for_layout }}</body></html>')
 
-        expect(mail.decoded).to include('Account Brand')
-        expect(mail.decoded).to include(outgoing_message.content)
+        expect(html_body(mail)).to include('Account Brand')
+        expect(html_body(mail)).to include(outgoing_message.content)
       end
 
       it 'uses the Coliving layout instead of the installation layout without an account override' do
         account.enable_features!(:branded_email_templates)
         create(:email_template, :layout, body: '<html><body>Installation Brand {{ content_for_layout }}</body></html>')
 
-        expect(mail.decoded).not_to include('Installation Brand')
-        expect(mail.decoded).to include('src="https://coliving.com/images/logo-big-black.png"')
-        expect(mail.decoded).to include(outgoing_message.content)
+        expect(html_body(mail)).not_to include('Installation Brand')
+        expect(html_body(mail)).to include('src="https://coliving.com/images/logo-big-black.png"')
+        expect(html_body(mail)).to include(outgoing_message.content)
       end
     end
 
@@ -362,7 +374,7 @@ RSpec.describe ConversationReplyMailer do
       end
 
       it 'renders the direct email body and reply instructions in the Coliving layout' do
-        body = mail.body.decoded
+        body = html_body(mail)
         expect(body).to include('src="https://coliving.com/images/logo-big-black.png"')
         expect(body).to include(message.content, 'To continue the conversation, just reply to this email.')
         expect(body).not_to include('This email was sent by')
@@ -372,8 +384,92 @@ RSpec.describe ConversationReplyMailer do
         sender = create(:user, :with_avatar, account: account)
         message.update!(sender: sender)
 
-        avatar = Nokogiri::HTML(mail.body.decoded).at_css('.sender-avatar')
-        expect(avatar['src']).to eq(sender.avatar_url)
+        avatar = Nokogiri::HTML(html_body(mail)).at_css('.sender-avatar')
+        expect(inline_image(mail, avatar).body.decoded).to eq(sender.avatar.download)
+      end
+
+      it 'uses the inline fallback when the uploaded photo is missing from storage' do
+        sender = create(:user, :with_avatar, account: account)
+        message.update!(sender: sender)
+        sender.avatar.blob.service.delete(sender.avatar.blob.key)
+
+        avatar = Nokogiri::HTML(html_body(mail)).at_css('.sender-avatar')
+        expect(inline_image(mail, avatar).body.decoded).to eq(fallback_avatar)
+      end
+
+      context 'with a direct email thread' do
+        let(:recipient) { conversation.contact.email }
+        let(:quote) { "> On Mon, Dec 14, 2026 at 1:36 PM Host Support wrote:\n>\n> Earlier quoted body\n> > Nested quoted body" }
+
+        def sendable_reply(body, **)
+          Messages::MessageBuilder.new(agent, conversation, {
+                                         content: body, to_emails: recipient, content_attributes: { email_quote_appended: true }, **
+                                       }).perform
+        end
+
+        def delivered_reply(body)
+          sendable_reply(body).tap { |reply| reply.update!(source_id: "conversation/#{conversation.uuid}/messages/#{reply.id}@example.test") }
+        end
+
+        def incoming_reply
+          create(:message, conversation: conversation, account: account, sender: conversation.contact, message_type: :incoming,
+                           source_id: 'incoming@example.test', content: "Question from the contact\n\n#{quote}",
+                           content_attributes: { email: { from: [recipient], text_content: { quoted: 'Question from the contact' } } })
+        end
+
+        it 'renders the last four delivered messages as separate chronological bubbles without their nested quotes' do
+          delivered_reply('Older reply')
+          delivered_reply("First reply\n\n#{quote}")
+          incoming_reply
+          delivered_reply("Second reply\n\n#{quote}")
+          create(:message, conversation: conversation, account: account, private: true, content: 'Private note')
+          reply = sendable_reply("Latest **reply**\n\n#{quote}")
+          delivered_reply('Future reply')
+
+          email = described_class.email_reply(reply).deliver_now
+          body = Nokogiri::HTML(html_body(email))
+          expect(body.css('.conversation-message-body').map { |row| row.text.strip }).to eq(
+            ['First reply', 'Question from the contact', 'Second reply', 'Latest reply']
+          )
+          expect(body.css('.conversation-message-header b').map(&:text)).to eq(
+            [agent.available_name, 'You', agent.available_name, agent.available_name]
+          )
+          expect(body.css('time').map { |time| time['datetime'] }).to eq(body.css('time').map { |time| time['datetime'] }.sort)
+          expect(body.css('time').size).to eq(4)
+          expect(body.css('blockquote')).to be_empty
+          expect(body.css('.conversation-message-body strong').text).to eq('reply')
+        end
+
+        it 'omits the recap if the direct reply was addressed to a wider audience' do
+          incoming_reply
+          reply = sendable_reply("Latest **reply**\n\n#{quote}", cc_emails: 'vendor@example.test')
+
+          email = described_class.email_reply(reply).deliver_now
+          expect(email.cc).to eq(['vendor@example.test'])
+          expect(html_body(email)).not_to include('Question from the contact', 'Earlier quoted body')
+          expect(html_body(email)).to include('Latest <strong>reply</strong>')
+        end
+
+        it 'stops at earlier mail addressed to someone else' do
+          incoming_reply
+          sendable_reply('Private to the vendor', to_emails: 'vendor@example.test').update!(source_id: 'vendor-reply@example.test')
+          delivered_reply('Visible to the contact')
+          reply = sendable_reply("Latest reply\n\n#{quote}")
+
+          email = described_class.email_reply(reply).deliver_now
+          expect(html_body(email)).to include('Visible to the contact', 'Latest reply')
+          expect(html_body(email)).not_to include('Question from the contact', 'Private to the vendor', 'Earlier quoted body')
+        end
+
+        it 'preserves a written quote when the composer did not append the thread' do
+          incoming_reply
+          reply = sendable_reply("My reply\n\n#{quote}", content_attributes: { email_quote_appended: false })
+
+          email = described_class.email_reply(reply).deliver_now
+          body = Nokogiri::HTML(html_body(email))
+          expect(body.at_css('blockquote').text).to include('Earlier quoted body')
+          expect(body.text).not_to include('Question from the contact')
+        end
       end
 
       it 'uses the business name and generic avatar in a professional direct reply' do
@@ -381,8 +477,8 @@ RSpec.describe ConversationReplyMailer do
         sender = create(:user, :with_avatar, account: account, display_name: 'Host Support Agent', email: 'host-agent@example.test')
         message.update!(sender: sender)
 
-        body = Nokogiri::HTML(mail.body.decoded)
-        expect(body.at_css('.sender-avatar')['src']).to end_with('/integrations/slack/contact_avatar.png')
+        body = Nokogiri::HTML(html_body(mail))
+        expect(inline_image(mail, body.at_css('.sender-avatar')).body.decoded).to eq(fallback_avatar)
         expect(body.css('b').map(&:text)).to include('Coliving.com')
         expect(body.text).not_to include(sender.available_name)
       end
@@ -396,8 +492,8 @@ RSpec.describe ConversationReplyMailer do
           body: '<html><body>Inbox Brand {{ content_for_layout }}</body></html>'
         )
 
-        expect(mail.decoded).not_to include('Inbox Brand')
-        expect(mail.decoded).to include(message.content)
+        expect(html_body(mail)).not_to include('Inbox Brand')
+        expect(html_body(mail)).to include(message.content)
       end
 
       it 'exposes the reply sender in inbox branded email layouts' do
@@ -416,11 +512,11 @@ RSpec.describe ConversationReplyMailer do
           ].join
         )
 
-        expect(mail.decoded).to include('Acme Support')
-        expect(mail.decoded).to include(message.content)
+        expect(html_body(mail)).to include('Acme Support')
+        expect(html_body(mail)).to include(message.content)
         expect(message.sender).not_to eq(agent)
-        expect(mail.decoded).to include(message.sender.email)
-        expect(mail.decoded).to include(message.sender.available_name)
+        expect(html_body(mail)).to include(message.sender.email)
+        expect(html_body(mail)).to include(message.sender.available_name)
       end
 
       it 'falls back to account branded email layout when inbox layout is absent' do
@@ -432,8 +528,8 @@ RSpec.describe ConversationReplyMailer do
           body: '<html><body>Account Brand {{ content_for_layout }}</body></html>'
         )
 
-        expect(mail.decoded).to include('Account Brand')
-        expect(mail.decoded).to include(message.content)
+        expect(html_body(mail)).to include('Account Brand')
+        expect(html_body(mail)).to include(message.content)
       end
 
       it 'applies inbox branded email layout to template messages' do
@@ -450,8 +546,8 @@ RSpec.describe ConversationReplyMailer do
 
         template_mail = described_class.email_reply(template_message).deliver_now
 
-        expect(template_mail.decoded).to include('Template Brand')
-        expect(template_mail.decoded).to include('Automation template response')
+        expect(html_body(template_mail)).to include('Template Brand')
+        expect(html_body(template_mail)).to include('Automation template response')
       end
 
       it 'builds messageID properly' do
@@ -486,14 +582,14 @@ RSpec.describe ConversationReplyMailer do
         it 'includes CSAT survey URL in outgoing_content' do
           with_modified_env 'FRONTEND_URL' => 'https://app.chatwoot.com' do
             mail = described_class.email_reply(csat_message).deliver_now
-            expect(mail.decoded).to include "https://app.chatwoot.com/survey/responses/#{conversation.uuid}"
+            expect(html_body(mail)).to include "https://app.chatwoot.com/survey/responses/#{conversation.uuid}"
           end
         end
 
         it 'uses outgoing_content for CSAT message body' do
           with_modified_env 'FRONTEND_URL' => 'https://app.chatwoot.com' do
             mail = described_class.email_reply(csat_message).deliver_now
-            expect(mail.decoded).to include csat_message.outgoing_content
+            expect(html_body(mail)).to include csat_message.outgoing_content
           end
         end
       end
@@ -510,8 +606,10 @@ RSpec.describe ConversationReplyMailer do
 
           # Should be attached to the email
           expect(mail.attachments.map(&:filename).map(&:to_s)).to include('avatar.png')
+          related = mail.parts.find { |part| part.mime_type == 'multipart/related' }
+          expect(related.parts.map(&:mime_type)).to include('text/html', 'image/png')
           # Should not be in large_attachments
-          expect(mail.body.encoded).not_to include('Attachments:')
+          expect(html_body(mail)).not_to include('Attachments:')
         end
 
         it 'renders large attachments as links in the email body' do
@@ -526,12 +624,12 @@ RSpec.describe ConversationReplyMailer do
           # Should NOT be attached to the email
           expect(mail.attachments.map(&:filename).map(&:to_s)).not_to include('large_file.pdf')
           # Should be rendered as a link in the body
-          expect(mail.body.encoded).to include('Attachments:')
-          expect(mail.body.encoded).to include('large_file.pdf')
+          expect(html_body(mail)).to include('Attachments:')
+          expect(html_body(mail)).to include('large_file.pdf')
           # Should render a link with large_file.pdf as the link text
-          expect(mail.body.encoded).to match(%r{<a [^>]*>large_file\.pdf</a>})
+          expect(html_body(mail)).to match(%r{<a [^>]*>large_file\.pdf</a>})
           # Small file should not be rendered as a link in the body
-          expect(mail.body.encoded).not_to match(%r{<a [^>]*>avatar\.png</a>})
+          expect(html_body(mail)).not_to match(%r{<a [^>]*>avatar\.png</a>})
         end
 
         it 'handles both small and large attachments correctly' do
@@ -557,12 +655,12 @@ RSpec.describe ConversationReplyMailer do
           expect(mail.attachments.map(&:filename).map(&:to_s)).not_to include('large_file.pdf')
 
           # Large file should be rendered as a link in the body
-          expect(mail.body.encoded).to include('Attachments:')
-          expect(mail.body.encoded).to include('large_file.pdf')
+          expect(html_body(mail)).to include('Attachments:')
+          expect(html_body(mail)).to include('large_file.pdf')
           # Should render a link with large_file.pdf as the link text
-          expect(mail.body.encoded).to match(%r{<a [^>]*>large_file\.pdf</a>})
+          expect(html_body(mail)).to match(%r{<a [^>]*>large_file\.pdf</a>})
           # Small file should not be rendered as a link in the body
-          expect(mail.body.encoded).not_to match(%r{<a [^>]*>avatar\.png</a>})
+          expect(html_body(mail)).not_to match(%r{<a [^>]*>avatar\.png</a>})
         end
       end
 
@@ -718,8 +816,8 @@ RSpec.describe ConversationReplyMailer do
 
           mail = described_class.email_reply(message_with_nil_content).deliver_now
 
-          expect(mail.body.encoded).to include('<strong>markdown</strong>')
-          expect(mail.body.encoded).to include('Regular')
+          expect(html_body(mail)).to include('<strong>markdown</strong>')
+          expect(html_body(mail)).to include('Regular')
         end
 
         it 'uses custom text content in text part when only text is provided' do

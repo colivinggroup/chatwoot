@@ -4,32 +4,25 @@
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width: 100%;">
 <% @messages.each_with_index do |message, index| %>
-  <tr>
-    <td style="padding-top: <%= index.zero? ? 0 : 8 %>px;">
-      <%= render 'conversation_reply_mailer/sender', message: message, timestamp_formatter: @timestamp_formatter %>
-    </td>
-  </tr>
-  <tr>
-    <td style="padding: 0px 16px; margin: 4px 0 8px 0; background: #F5F5F5; border-radius: 5px; display: inline-block; font-family: 'Helvetica Neue',Tahoma,Arial,sans-serif; text-align: start; unicode-bidi: plaintext;">
-      <% if (message.content_type == 'input_csat' && message.message_type == 'template') %>
-        <p><%= t('conversations.reply.rate_conversation_html', link: link_to(t('conversations.reply.rate_conversation_link'), message.conversation.csat_survey_link, target: '_blank')) %></p>
-      <% elsif message.content.present? %>
-        <%= ChatwootMarkdownRenderer.new(message.content).render_message %>
-      <% end %>
-      <% if message.attachments.count.positive? %>
-        <p>
-          <% if message.content.present? %>
-            <hr style="border: 0; border-bottom: 1px solid #AEC3D5;"/>
-          <% end %>
-          <%= I18n.t('conversations.reply.attachments') %>
-          <% message.attachments.each_with_index do |attachment, index| %>
-            <% if index > 0 %><br /><% end %>
-            <a href="<%= attachment.file_url %>" target="_blank"><%= attachment.file.filename.to_s %></a>
-          <% end %>
-        </p>
-      <% end %>
-    </td>
-  </tr>
+  <%= render layout: 'conversation_reply_mailer/message', locals: { message: message, index: index } do %>
+    <% if (message.content_type == 'input_csat' && message.message_type == 'template') %>
+      <p><%= t('conversations.reply.rate_conversation_html', link: link_to(t('conversations.reply.rate_conversation_link'), message.conversation.csat_survey_link, target: '_blank')) %></p>
+    <% elsif message.content.present? %>
+      <%= ChatwootMarkdownRenderer.new(message.content).render_message %>
+    <% end %>
+    <% if message.attachments.count.positive? %>
+      <p>
+        <% if message.content.present? %>
+          <hr style="border: 0; border-bottom: 1px solid #AEC3D5;"/>
+        <% end %>
+        <%= I18n.t('conversations.reply.attachments') %>
+        <% message.attachments.each_with_index do |attachment, index| %>
+          <% if index > 0 %><br /><% end %>
+          <a href="<%= attachment.file_url %>" target="_blank"><%= attachment.file.filename.to_s %></a>
+        <% end %>
+      </p>
+    <% end %>
+  <% end %>
 <% end %>
 <tr>
   <td style="padding-top: 12px; color: #595959;"><%= I18n.t('conversations.reply.reply_to_continue') %></td>

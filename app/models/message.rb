@@ -259,16 +259,16 @@ class Message < ApplicationRecord
   # It sets email_quote_appended to false when it added no thread, so a quote the agent wrote in that shape is kept.
   # Replies without the key (older ones and API messages) are matched by shape alone.
   # Customer emails can reply between quoted lines, so they are never matched.
-  def email_quoted_thread
+  def email_quoted_thread(body = content)
     return '' unless outgoing? && conversation.inbox.email?
     return '' if content_attributes['email_quote_appended'] == false
 
-    content.to_s[/^> On [^\n]* wrote:(?:\n>[^\n]*)*\s*\z/].to_s
+    body.to_s[/^> On [^\n]* wrote:(?:\n>[^\n]*)*\s*\z/].to_s
   end
 
-  def content_without_email_quoted_thread
-    quoted_thread = email_quoted_thread
-    quoted_thread.blank? ? content : content.delete_suffix(quoted_thread).strip
+  def content_without_email_quoted_thread(body = content)
+    quoted_thread = email_quoted_thread(body)
+    quoted_thread.blank? ? body : body.delete_suffix(quoted_thread).strip
   end
 
   def auto_reply_email?

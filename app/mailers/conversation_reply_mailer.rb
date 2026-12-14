@@ -6,6 +6,7 @@ class ConversationReplyMailer < ApplicationMailer
   attr_reader :large_attachments
 
   include ConversationReplyMailerHelper
+  helper ConversationReplyContentHelper
   include ReferencesHeaderBuilder
   include EmailAddressParseable
   default from: ENV.fetch('MAILER_SENDER_EMAIL', 'Chatwoot <accounts@chatwoot.com>')
@@ -19,7 +20,6 @@ class ConversationReplyMailer < ApplicationMailer
 
     messages = @conversation.messages.where(account_id: @account.id).preload(sender: { avatar_attachment: :blob })
     @messages = messages.chat.email_reply_summarizable.order(:id).last(SUMMARY_MESSAGE_LIMIT)
-    @timestamp_formatter = Messages::EmailTimestampFormatter.new(contact: @contact, inbox_timezone: @inbox.timezone)
     prepare_mail(true)
   end
 

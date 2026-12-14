@@ -1,0 +1,10 @@
+<tr class="conversation-message-header">
+  <td style="padding-top: <%= index.zero? ? 0 : 8 %>px;">
+    <%= render 'conversation_reply_mailer/sender', message: message, timestamp_formatter: @timestamp_formatter, use_business_name: local_assigns[:use_business_name] %>
+  </td>
+</tr>
+<tr>
+  <td class="conversation-message-body" style="padding: 0px 16px; margin: 4px 0 8px 0; background: #F5F5F5; border-radius: 5px; display: inline-block; font-family: 'Helvetica Neue',Tahoma,Arial,sans-serif; text-align: start; unicode-bidi: plaintext;">
+    <%= yield %>
+  </td>
+</tr>

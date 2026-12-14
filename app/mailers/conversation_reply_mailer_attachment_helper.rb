@@ -37,7 +37,7 @@ module ConversationReplyMailerAttachmentHelper
 
     if current_total_size + file_size <= 20.megabytes
       content = read_blob_content(blob)
-      mail.attachments[attachment_name] = {
+      attachments[attachment_name] = {
         mime_type: attachment.file.content_type || 'application/octet-stream',
         content: content
       }

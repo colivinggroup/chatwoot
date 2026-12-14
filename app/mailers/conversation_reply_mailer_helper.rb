@@ -1,5 +1,6 @@
 module ConversationReplyMailerHelper
   include ConversationReplyMailerAttachmentHelper
+  include ConversationReplyMailerContent
 
   def prepare_mail(cc_bcc_enabled)
     @options = {
@@ -19,13 +20,7 @@ module ConversationReplyMailerHelper
     oauth_smtp_settings
     set_delivery_method
 
-    # Email type detection logic:
-    # - email_reply: Sets @message with a single message
-    # - Other actions: Set @messages with a collection of messages
-    #
-    # So this check implicitly determines we're handling an email_reply
-    # and not one of the other email types (summary, transcript, etc.)
-    process_attachments_as_files_for_email_reply if @message&.attachments.present?
+    prepare_conversation_email_content
     mail(@options).tap { |message| restrict_smtp_destination(message) }
   end
 
