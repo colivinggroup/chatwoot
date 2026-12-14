@@ -55,7 +55,8 @@ describe Email::SendOnEmailService do
       service.perform
 
       mail = ActionMailer::Base.deliveries.last
-      expect(mail.html_part.decoded).to include('<p>Please handle this</p><p>Edited body</p>')
+      paragraphs = Nokogiri::HTML(mail.html_part.decoded).css('.conversation-message-body p')
+      expect(paragraphs.map(&:text)).to eq(['Please handle this', 'Edited body'])
       expect(mail.attachments.reject(&:inline?).map(&:filename)).to eq(['avatar.png'])
       expect(message.reload.source_id).to eq(mail.message_id)
     end

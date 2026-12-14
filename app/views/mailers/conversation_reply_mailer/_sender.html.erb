@@ -15,7 +15,7 @@
     <td valign="middle">
       <b style="font-weight: 600;"><%= sender_name %></b>
       <% if local_assigns[:timestamp_formatter] %>
-        <time datetime="<%= message.created_at.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #6B7280; font-size: 10px; padding: 0 6px; white-space: nowrap;"><%= timestamp_formatter.format(message.created_at) %></time>
+        <span style="padding: 0 6px;"><%= render 'conversation_reply_mailer/timestamp', message: message, timestamp_formatter: timestamp_formatter %></span>
       <% end %>
     </td>
   </tr>

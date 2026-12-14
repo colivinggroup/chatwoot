@@ -16,17 +16,32 @@ module ConversationReplyContentHelper
   end
 
   def conversation_bubble_html(html, recipient_message:)
-    return html unless recipient_message
-
     fragment = Nokogiri::HTML5.fragment(html)
-    links = fragment.css('a[href]')
-    return html if links.empty?
+    inline_bubble_paragraph_spacing(fragment)
 
+    links = recipient_message ? fragment.css('a[href]') : []
     links.each { |link| link['style'] = [link['style'].presence, 'color: #C7D2FE'].compact.join('; ') }
+
     fragment.to_html
   end
 
+  def same_conversation_sender?(previous_message, message)
+    previous_message && message.sender_id.present? && previous_message.incoming? == message.incoming? &&
+      previous_message.sender_type == message.sender_type && previous_message.sender_id == message.sender_id
+  end
+
   private
+
+  def inline_bubble_paragraph_spacing(fragment)
+    # Keep the spacing when an email client drops the layout's stylesheet.
+    last_content = fragment.children.reverse.find { |node| !node.comment? && node.to_s.present? }
+    fragment.element_children.select { |element| element.name == 'p' }.each do |paragraph|
+      next if paragraph['style'].to_s.match?(/(?:\A|;)\s*margin(?:-[\w-]+)?\s*:/i)
+
+      margin = paragraph == last_content ? 'margin: 0' : 'margin: 0 0 10px'
+      paragraph['style'] = [margin, paragraph['style'].presence].compact.join('; ')
+    end
+  end
 
   def outgoing_reply_without_html(message)
     return render_reply_markdown(message.content_without_email_quoted_thread) if message.email_quoted_thread.present? && !message.forwarded?

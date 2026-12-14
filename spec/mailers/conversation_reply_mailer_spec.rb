@@ -432,13 +432,39 @@ RSpec.describe ConversationReplyMailer do
             ['First reply', 'Question from the contact', 'Second reply', 'Latest reply']
           )
           expect(body.css('.conversation-message-header b').map(&:text)).to eq(
-            [agent.available_name, 'You', agent.available_name, agent.available_name]
+            [agent.available_name, 'You', agent.available_name]
           )
           expect(body.css('time').map { |time| time['datetime'] }).to eq(body.css('time').map { |time| time['datetime'] }.sort)
           expect(body.css('time').size).to eq(4)
           expect(body.css('time').map { |time| time['style'] }).to all(include('color: #6B7280'))
           expect(body.css('blockquote')).to be_empty
           expect(body.css('.conversation-message-body strong').text).to eq('reply')
+        end
+
+        it 'keeps four bubbles and their timestamps under one photo for consecutive replies by the same agent' do
+          sender_with_avatar = create(:user, :with_avatar, account: account)
+          travel_to(Time.zone.parse('2026-12-14 12:00:00')) do
+            starting_at = Time.current
+            %w[First Second Third].each_with_index do |body, index|
+              delivered_reply(body).update!(sender: sender_with_avatar, created_at: starting_at + index.minutes)
+            end
+            reply = sendable_reply("Fourth\n\nAnother paragraph").tap do |message|
+              message.update!(sender: sender_with_avatar, created_at: starting_at + 3.minutes)
+            end
+
+            email = described_class.email_reply(reply).deliver_now
+            body = Nokogiri::HTML(html_body(email))
+            expect(body.css('.conversation-message-header b').map(&:text)).to eq([sender_with_avatar.available_name])
+            expect(body.css('.conversation-message-timestamp time').size).to eq(3)
+            expect(body.css('time').map { |timestamp| timestamp['datetime'] }).to eq(
+              Array.new(4) { |index| (starting_at + index.minutes).iso8601 }
+            )
+            bubbles = body.css('.conversation-message-body')
+            expect(bubbles.map { |bubble| bubble.css('p').map(&:text) }).to eq([['First'], ['Second'], ['Third'], ['Fourth', 'Another paragraph']])
+            expect(bubbles.last.css('p').map { |paragraph| paragraph['style'] }).to eq(['margin: 0 0 10px', 'margin: 0'])
+            expect(body.css('.sender-avatar').size).to eq(1)
+            expect(inline_image(email, body.at_css('.sender-avatar')).body.decoded).to eq(sender_with_avatar.avatar.blob.download)
+          end
         end
 
         it 'places the recipient on the right and divides messages by their local day' do
@@ -634,7 +660,8 @@ RSpec.describe ConversationReplyMailer do
         it 'uses outgoing_content for CSAT message body' do
           with_modified_env 'FRONTEND_URL' => 'https://app.chatwoot.com' do
             mail = described_class.email_reply(csat_message).deliver_now
-            expect(html_body(mail)).to include csat_message.outgoing_content
+            bubble = Nokogiri::HTML(html_body(mail)).at_css('.conversation-message-body')
+            expect(bubble.text.strip).to eq(Nokogiri::HTML.fragment(csat_message.outgoing_content).text.strip)
           end
         end
       end
@@ -787,7 +814,7 @@ RSpec.describe ConversationReplyMailer do
                                                content_attributes: {
                                                  email: {
                                                    html_content: {
-                                                     reply: '<p>Custom <strong>HTML</strong> content for email</p>'
+                                                     reply: '<p style="margin-bottom: 4px">Custom <strong>HTML</strong> content for email</p>'
                                                    },
                                                    text_content: {
                                                      reply: 'Custom text content for email'
@@ -799,7 +826,10 @@ RSpec.describe ConversationReplyMailer do
 
           # Check HTML part contains custom HTML content
           html_part = mail.html_part || mail
-          expect(html_part.body.encoded).to include('<p>Custom <strong>HTML</strong> content for email</p>')
+          paragraph = Nokogiri::HTML(html_part.body.decoded).at_css('.conversation-message-body p')
+          expect(paragraph.text).to eq('Custom HTML content for email')
+          expect(paragraph.at_css('strong').text).to eq('HTML')
+          expect(paragraph['style']).to eq('margin-bottom: 4px')
           expect(html_part.body.encoded).not_to include('Regular message content')
 
           # Check text part contains custom text content

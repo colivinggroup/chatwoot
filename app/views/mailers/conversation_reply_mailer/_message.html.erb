@@ -3,7 +3,9 @@
 <% background = recipient_message ? '#111827' : '#F0F2F4' %>
 <% text_color = recipient_message ? '#FFFFFF' : '#111827' %>
 <% border_color = recipient_message ? background : '#E1E5EA' %>
-<% day_label = @timestamp_formatter.date_separator(@messages[index - 1].created_at, message.created_at) unless index.zero? %>
+<% previous_message = @messages[index - 1] unless index.zero? %>
+<% day_label = @timestamp_formatter.date_separator(previous_message.created_at, message.created_at) if previous_message %>
+<% same_sender_group = !day_label && same_conversation_sender?(previous_message, message) %>
 
 <% if day_label %>
   <tr class="conversation-day-divider">
@@ -18,19 +20,28 @@
     </td>
   </tr>
 <% end %>
-<tr class="conversation-message-header">
-  <td align="<%= alignment %>" style="padding-top: <%= index.zero? ? 8 : 22 %>px; padding-bottom: 6px;">
-    <%= render 'conversation_reply_mailer/sender', message: message, timestamp_formatter: @timestamp_formatter, use_business_name: local_assigns[:use_business_name] %>
-  </td>
-</tr>
+<% unless same_sender_group %>
+  <tr class="conversation-message-header">
+    <td align="<%= alignment %>" style="padding-top: <%= index.zero? ? 8 : 22 %>px; padding-bottom: 6px;">
+      <%= render 'conversation_reply_mailer/sender', message: message, timestamp_formatter: @timestamp_formatter, use_business_name: local_assigns[:use_business_name] %>
+    </td>
+  </tr>
+<% end %>
 <tr>
-  <td align="<%= alignment %>">
+  <td align="<%= alignment %>"<% if same_sender_group %> style="padding-top: 8px;"<% end %>>
     <table role="presentation" cellpadding="0" cellspacing="0" align="<%= alignment %>" style="max-width: 90%; border-collapse: separate;">
       <tr>
-        <td class="conversation-message-body" bgcolor="<%= background %>" style="padding: 8px 14px; background-color: <%= background %>; border: 1px solid <%= border_color %>; border-radius: 20px; color: <%= text_color %>; font-family: 'Helvetica Neue', Tahoma, Arial, sans-serif; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; word-break: break-word;">
+        <td class="conversation-message-body" bgcolor="<%= background %>" style="padding: 8px 14px; background-color: <%= background %>; border: 1px solid <%= border_color %>; border-radius: 20px; color: <%= text_color %>; font-family: 'Helvetica Neue', Tahoma, Arial, sans-serif; font-size: 14px; line-height: 21px; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; word-break: break-word;">
           <%= raw conversation_bubble_html(yield, recipient_message: recipient_message) %>
         </td>
       </tr>
     </table>
   </td>
 </tr>
+<% if same_sender_group %>
+  <tr class="conversation-message-timestamp">
+    <td align="<%= alignment %>" style="padding: 2px 6px 0; font-size: 10px; line-height: 13px;">
+      <%= render 'conversation_reply_mailer/timestamp', message: message, timestamp_formatter: @timestamp_formatter %>
+    </td>
+  </tr>
+<% end %>
