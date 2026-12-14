@@ -161,8 +161,7 @@ RSpec.describe ConversationReplyMailer do
           create(:message, account: account, conversation: conversation, created_at: Time.utc(2026, 7, 14, 21, 34))
 
           body = Nokogiri::HTML(html_body(mail))
-          expect(body.css('time').map(&:text)).to eq(%w[22:23 23:34 00:23 01:34])
-          expect(body.css('.conversation-message-header b + .conversation-message-date').map(&:text)).to eq(['13 Jul', '14 Jul'])
+          expect(body.css('time').map(&:text)).to eq(['13 Jul · 22:23', '14 Jul · 23:34', '00:23', '01:34'])
         end
 
         it 'uses 12-hour time and the recipient timezone for a US contact' do
@@ -170,15 +169,13 @@ RSpec.describe ConversationReplyMailer do
 
           body = Nokogiri::HTML(html_body(mail))
           expect(body.css('time').map(&:text)).to eq(['3:23 PM', '4:34 PM'])
-          expect(body.css('.conversation-message-date')).to be_empty
         end
 
         it 'uses 12-hour time and dates from the UK timezone without an explicit timezone' do
           conversation.contact.update!(additional_attributes: { 'country' => 'United Kingdom' })
 
           body = Nokogiri::HTML(html_body(mail))
-          expect(body.css('time').map(&:text)).to eq(['11:23 PM', '12:34 AM'])
-          expect(body.css('.conversation-message-header b + .conversation-message-date').map(&:text)).to eq(['14 Jul'])
+          expect(body.css('time').map(&:text)).to eq(['14 Jul · 11:23 PM', '12:34 AM'])
         end
       end
     end
@@ -458,7 +455,7 @@ RSpec.describe ConversationReplyMailer do
             email = described_class.email_reply(reply).deliver_now
             body = Nokogiri::HTML(html_body(email))
             expect(body.css('.conversation-message-header b').map(&:text)).to eq([sender_with_avatar.available_name])
-            expect(body.css('.conversation-message-timestamp time').size).to eq(4)
+            expect(body.css('.conversation-message-header time').size).to eq(1)
             expect(body.css('time').map { |timestamp| timestamp['datetime'] }).to eq(
               Array.new(4) { |index| (starting_at + index.minutes).iso8601 }
             )
@@ -471,7 +468,8 @@ RSpec.describe ConversationReplyMailer do
         end
 
         it 'places the recipient on the right and divides messages by their local day' do
-          delivered_reply('First reply').update!(created_at: 1.day.ago)
+          previous_reply = delivered_reply('First reply')
+          previous_reply.update!(created_at: 1.day.ago)
           incoming = incoming_reply
           incoming.content_attributes['email']['text_content']['quoted'] = 'Question about this [listing](https://example.test/listing)'
           incoming.save!
@@ -482,9 +480,9 @@ RSpec.describe ConversationReplyMailer do
           expect(body.css('.conversation-message-header > td').map { |row| row['align'] }).to eq(%w[left right left])
           bubbles = body.css('.conversation-message-bubble')
           expect(bubbles.map { |row| row.at_css('.conversation-message-body')['bgcolor'] }).to eq(%w[#F0F2F4 #111827 #F0F2F4])
-          timestamp_cells = bubbles.map { |row| row.next_element.at_css('time').parent }
-          expect(timestamp_cells.map { |cell| cell['align'] }).to eq(%w[left right left])
-          expect(body.css('.conversation-message-header time')).to be_empty
+          expect(bubbles.map { |row| row.previous_element.at_css('b + span time')['datetime'] }).to eq(
+            [previous_reply.created_at.iso8601, incoming.created_at.iso8601, reply.created_at.iso8601]
+          )
           expect(body.at_css('.conversation-day-divider').text.strip).to eq('Today')
           expect(body.at_css('.conversation-message-body a')['style']).to include('color: #C7D2FE')
         end

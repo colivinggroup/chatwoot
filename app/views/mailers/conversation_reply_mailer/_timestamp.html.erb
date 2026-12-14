@@ -1,1 +1,3 @@
-<time datetime="<%= message.created_at.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #6B7280; font-size: 10px; white-space: nowrap;"><%= timestamp_formatter.format_time(message.created_at) %></time>
+<% timestamp = message.created_at %>
+<% label = [timestamp_formatter.format_date(timestamp), timestamp_formatter.format_time(timestamp)].compact.join(' · ') %>
+<time datetime="<%= timestamp.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #6B7280; font-size: 10px; white-space: nowrap;"><%= label %></time>
