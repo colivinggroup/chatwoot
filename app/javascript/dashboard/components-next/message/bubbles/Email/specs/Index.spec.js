@@ -16,12 +16,15 @@ vi.mock('dashboard/composables/useTranslations', async () => {
 
 const html = '<p>Latest reply</p><div class="gmail_quote">Older reply</div>';
 
-const mountBubble = contentAttributes => {
+const mountBubble = (contentAttributes, createdAt) => {
   const Host = defineComponent({
     components: { EmailBubble },
     setup() {
       provideMessageContext({
         content: ref('Latest reply'),
+        createdAt: ref(createdAt),
+        sender: ref({ name: 'Daniel', email: 'daniel@example.test' }),
+        status: ref('sent'),
         contentAttributes: ref({
           email: {
             htmlContent: { full: html },
@@ -42,7 +45,6 @@ const mountBubble = contentAttributes => {
       mocks: { $store: { getters: { getSelectedChatAttachments: [] } } },
       stubs: {
         BaseBubble: { template: '<div><slot /></div>' },
-        EmailMeta: true,
         AttachmentChips: true,
         TranslationToggle: true,
         Icon: true,
@@ -59,6 +61,24 @@ describe('Email bubble', () => {
     expect(letter.text()).toContain('Latest reply');
     expect(letter.text()).not.toContain('Older reply');
     expect(wrapper.text()).toContain('CHAT_LIST.SHOW_QUOTED_TEXT');
+  });
+
+  it('shows the sender and timestamp together even without a stored From address', () => {
+    const sent = new Date('2026-12-13T21:23:00Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T12:00:00Z'));
+
+    try {
+      const wrapper = mountBubble({}, sent.getTime() / 1000);
+      const timestamp = wrapper.get('time');
+
+      expect(timestamp.element.parentElement.textContent).toContain('Daniel');
+      expect(timestamp.attributes('datetime')).toBe(sent.toISOString());
+      expect(timestamp.text()).toMatch(/^Dec 13 · /);
+      expect(timestamp.classes()).toContain('text-gray-500');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the full body for a forwarded email', () => {

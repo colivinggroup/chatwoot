@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue';
+import MessageTimestamp from '../../MessageTimestamp.vue';
 import { MESSAGE_STATUS } from '../../constants';
 import { useMessageContext } from '../../provider.js';
 
-const { contentAttributes, status, sender } = useMessageContext();
+const { contentAttributes, createdAt, status, sender } = useMessageContext();
 
 const hasError = computed(() => {
   return status.value === MESSAGE_STATUS.FAILED;
@@ -27,19 +28,16 @@ const ccEmail = computed(() => {
 });
 
 const senderName = computed(() => {
-  const fromEmailAddress = fromEmail.value[0] ?? '';
-  const senderEmail = sender.value.email ?? '';
+  const fromAddress = fromEmail.value[0];
+  // An imported email can have a different author from the conversation contact.
+  if (fromAddress && fromAddress !== sender.value?.email) return null;
 
-  if (!fromEmailAddress && !senderEmail) return null;
-
-  // if the sender of the conversation and the sender of this particular
-  // email are the same, only then we return the sender name
-  if (fromEmailAddress === senderEmail) {
-    return sender.value.name;
-  }
-
-  return null;
+  return sender.value?.name;
 });
+
+const senderAddress = computed(
+  () => fromEmail.value[0] ?? sender.value?.email ?? ''
+);
 
 const bccEmail = computed(() => {
   return (
@@ -55,7 +53,9 @@ const subject = computed(() => {
 
 const showMeta = computed(() => {
   return (
-    fromEmail.value[0] ||
+    senderName.value ||
+    senderAddress.value ||
+    createdAt.value ||
     toEmail.value.length ||
     ccEmail.value.length ||
     bccEmail.value.length ||
@@ -72,18 +72,22 @@ const showMeta = computed(() => {
   >
     <template v-if="showMeta">
       <div
-        v-if="fromEmail[0]"
+        v-if="senderName || senderAddress || createdAt"
+        class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
         :class="hasError ? 'text-n-ruby-11' : 'text-n-slate-12'"
       >
-        <template v-if="senderName">
-          <span>
-            {{ senderName }}
-          </span>
-          &lt;{{ fromEmail[0] }}&gt;
-        </template>
-        <template v-else>
-          {{ fromEmail[0] }}
-        </template>
+        <span v-if="senderName || senderAddress" class="font-semibold">
+          {{ senderName || senderAddress }}
+        </span>
+        <MessageTimestamp
+          v-if="createdAt"
+          :created-at="createdAt"
+          compact
+          class="whitespace-nowrap text-xs font-normal text-gray-500 dark:text-n-slate-11"
+        />
+        <span v-if="senderName && fromEmail[0]" class="text-n-slate-11">
+          {{ `<${fromEmail[0]}>` }}
+        </span>
       </div>
       <div v-if="toEmail.length">
         {{ $t('EMAIL_HEADER.TO') }}: {{ toEmail.join(', ') }}

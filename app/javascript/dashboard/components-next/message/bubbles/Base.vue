@@ -146,6 +146,7 @@ const replyToPreview = computed(() => {
         />
         <template #meta>
           <MessageMeta
+            :show-timestamp="variant !== MESSAGE_VARIANTS.EMAIL"
             class="shrink-0 whitespace-nowrap"
             :class="[emailMetaClass, metaColorClass]"
           />
@@ -153,6 +154,7 @@ const replyToPreview = computed(() => {
       </CaptainGenerationDetails>
       <MessageMeta
         v-else
+        :show-timestamp="variant !== MESSAGE_VARIANTS.EMAIL"
         :class="[flexOrientationClass, emailMetaClass, metaColorClass]"
         class="mt-2"
       />

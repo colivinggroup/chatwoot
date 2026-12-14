@@ -99,8 +99,8 @@ RSpec.describe ConversationReplyMailer do
         expect(body).to include('src="https://coliving.com/images/logo-big-black.png"')
         expect(body).to include("Hi #{conversation.contact.name},")
         expect(body).to include('You have new messages on your conversation.')
-        expect(body).to include('<b>You</b>')
-        expect(body).to include("<b>#{agent.available_name}</b>")
+        expect(body).to include('<b style="font-weight: 600;">You</b>')
+        expect(Nokogiri::HTML(body).css('b').map(&:text)).to include(agent.available_name)
         expect(body).not_to include('This email was sent by')
       end
 
@@ -436,6 +436,7 @@ RSpec.describe ConversationReplyMailer do
           )
           expect(body.css('time').map { |time| time['datetime'] }).to eq(body.css('time').map { |time| time['datetime'] }.sort)
           expect(body.css('time').size).to eq(4)
+          expect(body.css('time').map { |time| time['style'] }).to all(include('color: #6B7280'))
           expect(body.css('blockquote')).to be_empty
           expect(body.css('.conversation-message-body strong').text).to eq('reply')
         end

@@ -1,16 +1,17 @@
 <script setup>
 import { computed } from 'vue';
-import { messageTimestamp } from 'shared/helpers/timeHelper';
-import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
 
 import MessageStatus from './MessageStatus.vue';
+import MessageTimestamp from './MessageTimestamp.vue';
 import Icon from 'next/icon/Icon.vue';
 import { useInbox } from 'dashboard/composables/useInbox';
 import { useMessageContext } from './provider.js';
 
 import { MESSAGE_STATUS, MESSAGE_TYPES } from './constants';
 
-const exactTimestamp = useExactTimestamp({ showSeconds: true });
+defineProps({
+  showTimestamp: { type: Boolean, default: true },
+});
 
 const {
   isAFacebookInbox,
@@ -34,12 +35,6 @@ const {
   messageType,
   contentAttributes,
 } = useMessageContext();
-
-const readableTime = computed(() =>
-  messageTimestamp(createdAt.value, 'LLL d, h:mm a')
-);
-
-const exactTime = computed(() => exactTimestamp(createdAt.value));
 
 const showStatusIndicator = computed(() => {
   if (isPrivate.value) return false;
@@ -137,18 +132,14 @@ const statusToShow = computed(() => {
 </script>
 
 <template>
-  <div class="text-xs flex items-center gap-1.5">
-    <div class="inline">
-      <time
-        v-tooltip.top="{
-          content: exactTime,
-          delay: { show: 500, hide: 0 },
-        }"
-        class="inline"
-      >
-        {{ readableTime }}
-      </time>
-    </div>
+  <div
+    v-show="(showTimestamp && createdAt) || isPrivate || showStatusIndicator"
+    class="text-xs flex items-center gap-1.5"
+  >
+    <MessageTimestamp
+      v-if="showTimestamp && createdAt"
+      :created-at="createdAt"
+    />
     <Icon v-if="isPrivate" icon="i-lucide-lock-keyhole" class="size-3" />
     <MessageStatus v-if="showStatusIndicator" :status="statusToShow" />
   </div>
