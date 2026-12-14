@@ -455,7 +455,7 @@ RSpec.describe ConversationReplyMailer do
             email = described_class.email_reply(reply).deliver_now
             body = Nokogiri::HTML(html_body(email))
             expect(body.css('.conversation-message-header b').map(&:text)).to eq([sender_with_avatar.available_name])
-            expect(body.css('.conversation-message-timestamp time').size).to eq(3)
+            expect(body.css('.conversation-message-timestamp time').size).to eq(4)
             expect(body.css('time').map { |timestamp| timestamp['datetime'] }).to eq(
               Array.new(4) { |index| (starting_at + index.minutes).iso8601 }
             )
@@ -477,7 +477,11 @@ RSpec.describe ConversationReplyMailer do
           email = described_class.email_reply(reply).deliver_now
           body = Nokogiri::HTML(html_body(email))
           expect(body.css('.conversation-message-header > td').map { |row| row['align'] }).to eq(%w[left right left])
-          expect(body.css('.conversation-message-body').map { |row| row['bgcolor'] }).to eq(%w[#F0F2F4 #111827 #F0F2F4])
+          bubbles = body.css('.conversation-message-bubble')
+          expect(bubbles.map { |row| row.at_css('.conversation-message-body')['bgcolor'] }).to eq(%w[#F0F2F4 #111827 #F0F2F4])
+          timestamp_cells = bubbles.map { |row| row.next_element.at_css('time').parent }
+          expect(timestamp_cells.map { |cell| cell['align'] }).to eq(%w[left right left])
+          expect(body.css('.conversation-message-header time')).to be_empty
           expect(body.at_css('.conversation-day-divider').text.strip).to eq('Today')
           expect(body.at_css('.conversation-message-body a')['style']).to include('color: #C7D2FE')
         end

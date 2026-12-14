@@ -9,14 +9,11 @@
                  end %>
 <table role="presentation" cellpadding="0" cellspacing="0">
   <tr>
-    <td width="24" valign="middle" style="padding-right: 8px;">
+    <td width="24" valign="middle" style="padding-right: 6px;">
       <%= image_tag @sender_avatar_urls.fetch(message), class: 'sender-avatar', alt: '', width: 24, height: 24, style: 'display: block; border-radius: 6px; object-fit: cover;' %>
     </td>
-    <td valign="middle">
+    <td valign="middle" style="color: <%= message.incoming? ? '#6B7280' : '#475569' %>; font-size: 13px; line-height: 18px;">
       <b style="font-weight: 600;"><%= sender_name %></b>
-      <% if local_assigns[:timestamp_formatter] %>
-        <span style="padding: 0 6px;"><%= render 'conversation_reply_mailer/timestamp', message: message, timestamp_formatter: timestamp_formatter %></span>
-      <% end %>
     </td>
   </tr>
 </table>
