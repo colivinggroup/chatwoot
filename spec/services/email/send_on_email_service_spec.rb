@@ -56,7 +56,7 @@ describe Email::SendOnEmailService do
 
       mail = ActionMailer::Base.deliveries.last
       expect(mail.html_part.decoded).to include('<p>Please handle this</p><p>Edited body</p>')
-      expect(mail.attachments.map(&:filename)).to eq(['avatar.png'])
+      expect(mail.attachments.reject(&:inline?).map(&:filename)).to eq(['avatar.png'])
       expect(message.reload.source_id).to eq(mail.message_id)
     end
   end
@@ -64,7 +64,7 @@ describe Email::SendOnEmailService do
   describe '#perform' do
     let(:mailer_context) { instance_double(ConversationReplyMailer) }
     let(:delivery) { instance_double(ActionMailer::MessageDelivery) }
-    let(:email_message) { instance_double(Mail::Message) }
+    let(:email_message) { Mail.new(to: [conversation.contact.email], cc: ['ops@example.com'], bcc: ['audit@example.com']) }
 
     before do
       allow(ConversationReplyMailer).to receive(:with).with(account: message.account).and_return(mailer_context)
@@ -74,10 +74,7 @@ describe Email::SendOnEmailService do
       before do
         allow(mailer_context).to receive(:email_reply).with(message).and_return(delivery)
         allow(delivery).to receive(:deliver_now).and_return(email_message)
-        allow(email_message).to receive(:message_id).and_return(
-          "conversation/#{conversation.uuid}/messages/" \
-          "#{message.id}@#{conversation.account.domain}"
-        )
+        email_message.message_id = "conversation/#{conversation.uuid}/messages/#{message.id}@#{conversation.account.domain}"
       end
 
       it 'sends email via ConversationReplyMailer' do
@@ -88,10 +85,13 @@ describe Email::SendOnEmailService do
         expect(delivery).to have_received(:deliver_now)
       end
 
-      it 'updates message source id on success' do
+      it 'records the message ID and actual delivery addresses on success' do
         service.perform
 
-        expect(message.reload.source_id).to eq("conversation/#{conversation.uuid}/messages/#{message.id}@#{conversation.account.domain}")
+        expect(message.reload.source_id).to eq(email_message.message_id)
+        expect(message.content_attributes['email_delivery_recipients']).to eq(
+          'to' => [conversation.contact.email], 'cc' => ['ops@example.com'], 'bcc' => ['audit@example.com']
+        )
       end
     end
 

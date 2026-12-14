@@ -407,8 +407,8 @@ RSpec.describe ConversationReplyMailer do
                                        }).perform
         end
 
-        def delivered_reply(body)
-          sendable_reply(body).tap { |reply| reply.update!(source_id: "conversation/#{conversation.uuid}/messages/#{reply.id}@example.test") }
+        def delivered_reply(body, **)
+          sendable_reply(body, **).tap { |reply| reply.update!(source_id: "conversation/#{conversation.uuid}/messages/#{reply.id}@example.test") }
         end
 
         def incoming_reply
@@ -438,6 +438,35 @@ RSpec.describe ConversationReplyMailer do
           expect(body.css('time').size).to eq(4)
           expect(body.css('blockquote')).to be_empty
           expect(body.css('.conversation-message-body strong').text).to eq('reply')
+        end
+
+        it 'includes old replies that used the unchanged default recipient' do
+          conversation.contact_inbox.update!(source_id: recipient)
+          4.times { |index| delivered_reply("Default reply #{index + 1}", to_emails: nil) }
+          reply = sendable_reply("Latest reply\n\n#{quote}", to_emails: nil)
+
+          email = described_class.email_reply(reply).deliver_now
+          body = Nokogiri::HTML(html_body(email))
+          expect(email.to).to eq([recipient])
+          expect(body.css('.conversation-message-body').map { |row| row.text.strip }).to eq(
+            ['Default reply 2', 'Default reply 3', 'Default reply 4', 'Latest reply']
+          )
+        end
+
+        it 'uses the recorded address after contact changes and omits earlier unconfirmed history' do
+          conversation.contact_inbox.update!(source_id: recipient)
+          delivered_reply('Unconfirmed old default reply', to_emails: nil)
+          delivered = delivered_reply('Confirmed reply', to_emails: nil)
+          recipients = { 'to' => [recipient], 'cc' => [], 'bcc' => [] }
+          delivered.update!(content_attributes: delivered.content_attributes.merge('email_delivery_recipients' => recipients))
+          contact = conversation.contact
+          contact.update!(email: 'changed@example.test')
+          contact.update!(email: conversation.contact_inbox.source_id)
+          reply = sendable_reply("Latest reply\n\n#{quote}", to_emails: nil)
+
+          email = described_class.email_reply(reply).deliver_now
+          expect(html_body(email)).to include('Confirmed reply', 'Latest reply')
+          expect(html_body(email)).not_to include('Unconfirmed old default reply')
         end
 
         it 'omits the recap if the direct reply was addressed to a wider audience' do

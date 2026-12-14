@@ -2,9 +2,10 @@ class Messages::EmailReplyHistory
   def initialize(message, limit:, to:, cc:, bcc:)
     @message = message
     @conversation = message.conversation
-    @address = @conversation.contact.email.to_s
+    @contact = @conversation.contact
+    @address = @contact.email.to_s
     @limit = limit
-    @single_recipient = recipient?(to) && Array(cc).compact_blank.empty? && Array(bcc).compact_blank.empty?
+    @single_recipient = single_recipient?(to, cc, bcc)
   end
 
   def messages
@@ -28,8 +29,26 @@ class Messages::EmailReplyHistory
     attributes = message.content_attributes
     return recipient?(attributes.dig('email', 'from')) if message.incoming?
 
-    !message.forwarded? && recipient?(attributes['to_emails']) &&
-      Array(attributes['cc_emails']).compact_blank.empty? && Array(attributes['bcc_emails']).compact_blank.empty?
+    return false if message.forwarded?
+
+    delivery = attributes['email_delivery_recipients']
+    return single_recipient?(delivery['to'], delivery['cc'], delivery['bcc']) if delivery
+
+    to = attributes['to_emails'].presence || legacy_default_recipient(message)
+    single_recipient?(to, attributes['cc_emails'], attributes['bcc_emails'])
+  end
+
+  def legacy_default_recipient(message)
+    # Older sends omitted To when using the contact's address. Only infer it
+    # when the contact and inbox association still match as of that send.
+    contact_inbox = @conversation.contact_inbox
+    return if [@contact.updated_at, contact_inbox.updated_at].max > message.created_at
+
+    contact_inbox.source_id
+  end
+
+  def single_recipient?(to, cc, bcc)
+    recipient?(to) && Array(cc).compact_blank.empty? && Array(bcc).compact_blank.empty?
   end
 
   def recipient?(addresses)
