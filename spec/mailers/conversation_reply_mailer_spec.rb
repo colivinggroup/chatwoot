@@ -480,7 +480,9 @@ RSpec.describe ConversationReplyMailer do
           expect(body.css('.conversation-message-header > td').map { |row| row['align'] }).to eq(%w[left right left])
           bubbles = body.css('.conversation-message-bubble')
           expect(bubbles.map { |row| row.at_css('.conversation-message-body')['bgcolor'] }).to eq(%w[#F0F2F4 #111827 #F0F2F4])
-          expect(bubbles.map { |row| row.previous_element.at_css('b + span time')['datetime'] }).to eq(
+          labels = bubbles.map { |row| row.previous_element.at_css('b').parent }
+          expect(labels.map { |label| label.element_children.map(&:name) }).to eq([%w[b span], %w[span b], %w[b span]])
+          expect(labels.map { |label| label.at_css('time')['datetime'] }).to eq(
             [previous_reply.created_at.iso8601, incoming.created_at.iso8601, reply.created_at.iso8601]
           )
           expect(body.at_css('.conversation-day-divider').text.strip).to eq('Today')
