@@ -1,3 +1,6 @@
+<div style="margin-bottom: 12px;">
+  <%= render 'conversation_reply_mailer/sender', message: @message, use_business_name: @inbox.professional? %>
+</div>
 <% if @message.content_attributes.dig('email', 'html_content', 'reply').present? %>
 <%= @message.content_attributes.dig('email', 'html_content', 'reply').html_safe %>
 <% elsif @message.content %>

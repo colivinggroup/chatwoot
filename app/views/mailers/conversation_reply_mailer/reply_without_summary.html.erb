@@ -1,5 +1,6 @@
 <% @messages.each do |message| %>
   <div style="font-family: Roboto, 'Helvetica Neue', Tahoma, Arial, sans-serif; text-align: start; unicode-bidi: plaintext;">
+    <%= render 'conversation_reply_mailer/sender', message: message, use_business_name: @inbox.professional? %>
     <% if message.content %>
       <%= ChatwootMarkdownRenderer.new(message.content).render_message %>
     <% end %>

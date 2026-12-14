@@ -17,7 +17,7 @@ class ConversationReplyMailer < ApplicationMailer
     init_conversation_attributes(conversation)
     return if conversation_already_viewed?
 
-    messages = @conversation.messages.where(account_id: @account.id)
+    messages = @conversation.messages.where(account_id: @account.id).preload(sender: { avatar_attachment: :blob })
     @messages = messages.chat.email_reply_summarizable.order(:id).last(SUMMARY_MESSAGE_LIMIT)
     @timestamp_formatter = Messages::EmailTimestampFormatter.new(contact: @contact, inbox_timezone: @inbox.timezone)
     prepare_mail(true)
@@ -29,8 +29,8 @@ class ConversationReplyMailer < ApplicationMailer
     init_conversation_attributes(conversation)
     return if conversation_already_viewed?
 
-    @messages = @conversation.messages.chat.where(message_type: [:outgoing, :template]).where('id >= ?', last_queued_id)
-    @messages = @messages.reject { |m| m.template? && !m.input_csat? }
+    messages = @conversation.messages.chat.where(message_type: [:outgoing, :template]).where('id >= ?', last_queued_id)
+    @messages = messages.preload(sender: { avatar_attachment: :blob }).reject { |m| m.template? && !m.input_csat? }
     return false if @messages.count.zero?
 
     prepare_mail(false)
