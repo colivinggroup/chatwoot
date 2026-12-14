@@ -23,7 +23,8 @@
 <% unless same_sender_group %>
   <tr class="conversation-message-header">
     <td align="<%= alignment %>" style="padding-top: <%= index.zero? ? 10 : 20 %>px; padding-bottom: 5px;">
-      <%= render 'conversation_reply_mailer/sender', message: message, use_business_name: local_assigns[:use_business_name] %>
+      <%= render 'conversation_reply_mailer/sender', message: message, date_label: @timestamp_formatter.format_date(message.created_at),
+                                                     use_business_name: local_assigns[:use_business_name] %>
     </td>
   </tr>
 <% end %>

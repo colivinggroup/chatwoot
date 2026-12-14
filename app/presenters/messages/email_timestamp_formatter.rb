@@ -11,12 +11,13 @@ class Messages::EmailTimestampFormatter
     @clock_format = TWELVE_HOUR_COUNTRIES.include?(country) ? '%-I:%M %p' : '%H:%M'
   end
 
-  def format(timestamp)
-    local_time = timestamp.in_time_zone(timezone)
-    clock_time = local_time.strftime(@clock_format)
-    return clock_time if local_time.to_date == @today
+  def format_date(timestamp)
+    date = timestamp.in_time_zone(timezone).to_date
+    format_day(date) unless date == @today
+  end
 
-    "#{format_day(local_time.to_date)} · #{clock_time}"
+  def format_time(timestamp)
+    timestamp.in_time_zone(timezone).strftime(@clock_format)
   end
 
   def date_separator(previous_timestamp, timestamp)

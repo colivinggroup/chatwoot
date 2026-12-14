@@ -1,1 +1,1 @@
-<time datetime="<%= message.created_at.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #6B7280; font-size: 10px; white-space: nowrap;"><%= timestamp_formatter.format(message.created_at) %></time>
+<time datetime="<%= message.created_at.iso8601 %>" title="<%= timestamp_formatter.timezone.name %>" style="color: #6B7280; font-size: 10px; white-space: nowrap;"><%= timestamp_formatter.format_time(message.created_at) %></time>

@@ -14,6 +14,9 @@
     </td>
     <td valign="middle" style="color: <%= message.incoming? ? '#6B7280' : '#475569' %>; font-size: 13px; line-height: 18px;">
       <b style="font-weight: 600;"><%= sender_name %></b>
+      <% if date_label %>
+        <span class="conversation-message-date" style="padding-left: 6px; color: #6B7280; font-size: 10px; white-space: nowrap;"><%= date_label %></span>
+      <% end %>
     </td>
   </tr>
 </table>

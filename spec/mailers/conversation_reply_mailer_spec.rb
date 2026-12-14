@@ -160,22 +160,25 @@ RSpec.describe ConversationReplyMailer do
           create(:message, account: account, conversation: conversation, created_at: Time.utc(2026, 7, 13, 20, 23))
           create(:message, account: account, conversation: conversation, created_at: Time.utc(2026, 7, 14, 21, 34))
 
-          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
-          expect(timestamps.map(&:text)).to eq(['13 Jul · 22:23', '14 Jul · 23:34', '00:23', '01:34'])
+          body = Nokogiri::HTML(html_body(mail))
+          expect(body.css('time').map(&:text)).to eq(%w[22:23 23:34 00:23 01:34])
+          expect(body.css('.conversation-message-header b + .conversation-message-date').map(&:text)).to eq(['13 Jul', '14 Jul'])
         end
 
         it 'uses 12-hour time and the recipient timezone for a US contact' do
           conversation.contact.update!(additional_attributes: { 'country_code' => 'us' }, custom_attributes: { 'timezone' => 'America/Los_Angeles' })
 
-          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
-          expect(timestamps.map(&:text)).to eq(['3:23 PM', '4:34 PM'])
+          body = Nokogiri::HTML(html_body(mail))
+          expect(body.css('time').map(&:text)).to eq(['3:23 PM', '4:34 PM'])
+          expect(body.css('.conversation-message-date')).to be_empty
         end
 
         it 'uses 12-hour time and dates from the UK timezone without an explicit timezone' do
           conversation.contact.update!(additional_attributes: { 'country' => 'United Kingdom' })
 
-          timestamps = Nokogiri::HTML(html_body(mail)).css('time')
-          expect(timestamps.map(&:text)).to eq(['14 Jul · 11:23 PM', '12:34 AM'])
+          body = Nokogiri::HTML(html_body(mail))
+          expect(body.css('time').map(&:text)).to eq(['11:23 PM', '12:34 AM'])
+          expect(body.css('.conversation-message-header b + .conversation-message-date').map(&:text)).to eq(['14 Jul'])
         end
       end
     end
