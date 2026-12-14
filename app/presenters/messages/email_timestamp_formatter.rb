@@ -16,10 +16,21 @@ class Messages::EmailTimestampFormatter
     clock_time = local_time.strftime(@clock_format)
     return clock_time if local_time.to_date == @today
 
-    "#{I18n.l(local_time, format: '%-d %b')} · #{clock_time}"
+    "#{format_day(local_time.to_date)} · #{clock_time}"
+  end
+
+  def date_separator(previous_timestamp, timestamp)
+    date = timestamp.in_time_zone(timezone).to_date
+    return if previous_timestamp.in_time_zone(timezone).to_date == date
+
+    date == @today ? I18n.t('conversations.reply.today') : format_day(date)
   end
 
   private
+
+  def format_day(date)
+    I18n.l(date, format: '%-d %b')
+  end
 
   def recipient_timezone(contact, country)
     Time.find_zone(contact.custom_attributes&.dig('timezone').to_s) ||

@@ -440,6 +440,21 @@ RSpec.describe ConversationReplyMailer do
           expect(body.css('.conversation-message-body strong').text).to eq('reply')
         end
 
+        it 'places the recipient on the right and divides messages by their local day' do
+          delivered_reply('First reply').update!(created_at: 1.day.ago)
+          incoming = incoming_reply
+          incoming.content_attributes['email']['text_content']['quoted'] = 'Question about this [listing](https://example.test/listing)'
+          incoming.save!
+          reply = sendable_reply("Latest reply\n\n#{quote}")
+
+          email = described_class.email_reply(reply).deliver_now
+          body = Nokogiri::HTML(html_body(email))
+          expect(body.css('.conversation-message-header > td').map { |row| row['align'] }).to eq(%w[left right left])
+          expect(body.css('.conversation-message-body').map { |row| row['bgcolor'] }).to eq(%w[#F0F2F4 #111827 #F0F2F4])
+          expect(body.at_css('.conversation-day-divider').text.strip).to eq('Today')
+          expect(body.at_css('.conversation-message-body a')['style']).to include('color: #C7D2FE')
+        end
+
         it 'includes old replies that used the unchanged default recipient' do
           conversation.contact_inbox.update!(source_id: recipient)
           4.times { |index| delivered_reply("Default reply #{index + 1}", to_emails: nil) }

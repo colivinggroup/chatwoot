@@ -1,10 +1,36 @@
+<% recipient_message = message.incoming? %>
+<% alignment = recipient_message ? 'right' : 'left' %>
+<% background = recipient_message ? '#111827' : '#F0F2F4' %>
+<% text_color = recipient_message ? '#FFFFFF' : '#111827' %>
+<% border_color = recipient_message ? background : '#E1E5EA' %>
+<% day_label = @timestamp_formatter.date_separator(@messages[index - 1].created_at, message.created_at) unless index.zero? %>
+
+<% if day_label %>
+  <tr class="conversation-day-divider">
+    <td style="padding-top: 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td width="50%" valign="middle"><div style="border-top: 1px solid #E1E5EA;"></div></td>
+          <td align="center" nowrap style="padding: 4px 10px; border: 1px solid #D1D5DB; border-radius: 14px; color: #475569; font-size: 11px; line-height: 16px;"><%= day_label %></td>
+          <td width="50%" valign="middle"><div style="border-top: 1px solid #E1E5EA;"></div></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+<% end %>
 <tr class="conversation-message-header">
-  <td style="padding-top: <%= index.zero? ? 0 : 8 %>px;">
+  <td align="<%= alignment %>" style="padding-top: <%= index.zero? ? 8 : 22 %>px; padding-bottom: 6px;">
     <%= render 'conversation_reply_mailer/sender', message: message, timestamp_formatter: @timestamp_formatter, use_business_name: local_assigns[:use_business_name] %>
   </td>
 </tr>
 <tr>
-  <td class="conversation-message-body" style="padding: 0px 16px; margin: 4px 0 8px 0; background: #F5F5F5; border-radius: 5px; display: inline-block; font-family: 'Helvetica Neue',Tahoma,Arial,sans-serif; text-align: start; unicode-bidi: plaintext;">
-    <%= yield %>
+  <td align="<%= alignment %>">
+    <table role="presentation" cellpadding="0" cellspacing="0" align="<%= alignment %>" style="max-width: 90%; border-collapse: separate;">
+      <tr>
+        <td class="conversation-message-body" bgcolor="<%= background %>" style="padding: 8px 14px; background-color: <%= background %>; border: 1px solid <%= border_color %>; border-radius: 20px; color: <%= text_color %>; font-family: 'Helvetica Neue', Tahoma, Arial, sans-serif; text-align: start; unicode-bidi: plaintext; overflow-wrap: anywhere; word-break: break-word;">
+          <%= raw conversation_bubble_html(yield, recipient_message: recipient_message) %>
+        </td>
+      </tr>
+    </table>
   </td>
 </tr>

@@ -15,6 +15,17 @@ module ConversationReplyContentHelper
     html
   end
 
+  def conversation_bubble_html(html, recipient_message:)
+    return html unless recipient_message
+
+    fragment = Nokogiri::HTML5.fragment(html)
+    links = fragment.css('a[href]')
+    return html if links.empty?
+
+    links.each { |link| link['style'] = [link['style'].presence, 'color: #C7D2FE'].compact.join('; ') }
+    fragment.to_html
+  end
+
   private
 
   def outgoing_reply_without_html(message)
