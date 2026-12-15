@@ -27,6 +27,20 @@ RSpec.describe User do
     it_behaves_like 'avatarable'
   end
 
+  describe 'avatar storage' do
+    it 'uses the dedicated service for user avatars and the default service for contact avatars' do
+      allow(described_class).to receive(:avatar_storage_service).and_return('local')
+
+      user.avatar.attach(fixture_file_upload(Rails.root.join('spec/assets/avatar.png'), 'image/png'))
+      contact = create(:contact, :with_avatar)
+
+      expect(user.avatar.blob.service_name).to eq('local')
+      expect(contact.avatar.blob.service_name).to eq(ActiveStorage::Blob.service.name.to_s)
+    ensure
+      user.avatar.purge if user.avatar.attached?
+    end
+  end
+
   describe 'pubsub_token' do
     before { user.update(name: Faker::Name.name) }
 

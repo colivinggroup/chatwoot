@@ -7,7 +7,8 @@ module Avatarable
   ALLOWED_AVATAR_CONTENT_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
 
   included do
-    has_one_attached :avatar
+    class_attribute :avatar_storage_service, default: nil, instance_accessor: false
+    has_one_attached :avatar, service: ->(record) { record.class.avatar_storage_service }
     validate :acceptable_avatar, if: -> { avatar.changed? }
     after_save :fetch_avatar_from_gravatar
   end

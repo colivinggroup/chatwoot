@@ -56,6 +56,8 @@ class User < ApplicationRecord
   include SsoAuthenticatable
   include UserAttributeHelpers
 
+  self.avatar_storage_service = ENV['AGENT_AVATAR_STORAGE_SERVICE'].presence
+
   devise :database_authenticatable,
          :registerable,
          :recoverable,
